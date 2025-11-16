@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dharm Calculator</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #6ec6ff, #a175ff);
+      color: #fff;
+      text-align: center;
+      padding: 30px;
+    }
+    h2 {
+      font-size: 32px;
+      font-weight: bold;
+      text-shadow: 2px 2px 5px #000;
+    }
+    .box {
+      background: rgba(0,0,0,0.3);
+      padding: 20px;
+      margin: 20px auto;
+      border-radius: 15px;
+      width: 350px;
+      box-shadow: 0 0 10px #000;
+    }
+    input, button {
+      padding: 10px;
+      margin: 10px;
+      width: 90%;
+      border-radius: 8px;
+      border: none;
+    }
+    button {
+      background: #00eaff;
+      color: #000;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    button:hover {
+      background: #fff;
+    }
+    #historyBox {
+      background: rgba(255,255,255,0.2);
+      padding: 10px;
+      border-radius: 10px;
+      margin-top: 20px;
+      max-height: 200px;
+      overflow-y: auto;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+
+<h2>Dharm Calculator</h2>
+<div class="box" id="loginBox">
+  <h3>Login</h3>
+  <input type="text" id="username" placeholder="e.g. dharm123, user01, rahul_kumar""Enter username" />
+  <button onclick="loginUser()">Login</button>
+</div>
+
+<div class="box" id="calcBox" style="display:none;">
+  <h3>Age Calculator</h3>
+  <label>Present Date:</label>
+  <input type="date" id="presentDate" value="" />
+
+  <label>Date of Birth:</label>
+  <input type="date" id="dob" />
+
+  <button onclick="calculateAge()">Calculate</button>
+
+  <p id="result"></p>
+
+  <button onclick="exportDOBReport()">Download DOB Report PDF</button>
+
+  <h3>History</h3>
+  <div id="historyBox"></div>
+  <button id="exportPdfBtn">Export History as PDF</button>
+  <button onclick="clearHistory()">Clear History</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js">  document.addEventListener('DOMContentLoaded',()=>{
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('presentDate').value = today;
+  });
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<script>
+  function loginUser() {
+    const user = document.getElementById('username').value.trim();
+    if (!user) return alert('Enter a username!');
+
+    localStorage.setItem('loggedInUser', user);
+    loadHistory();
+
+    document.getElementById('loginBox').style.display = 'none';
+    document.getElementById('calcBox').style.display = 'block';
+  }
+
+  function calculateAge() {
+    const dob = new Date(document.getElementById('dob').value);
+    const present = new Date(document.getElementById('presentDate').value);
+
+    if (!dob || !present) return alert('Please select both dates');
+
+    let years = present.getFullYear() - dob.getFullYear();
+    let months = present.getMonth() - dob.getMonth();
+    let days = present.getDate() - dob.getDate();
+
+    if (days < 0) {
+      months--;
+      days += 30;
+    }
+    if (months < 0) {
+      years--;
+      months += 12;
+    }
+
+    const output = `Age: ${years} Years, ${months} Months, ${days} Days`;
+    document.getElementById('result').innerText = output;
+
+    saveToHistory(output);
+  }
+
+  function saveToHistory(text) {
+    const user = localStorage.getItem('loggedInUser');
+    const key = `dharm_history_${user}`;
+    const history = JSON.parse(localStorage.getItem(key) || '[]');
+    history.push(text);
+    localStorage.setItem(key, JSON.stringify(history));
+    loadHistory();
+  }
+
+  function loadHistory() {
+    const user = localStorage.getItem('loggedInUser');
+    const key = `dharm_history_${user}`;
+    const history = JSON.parse(localStorage.getItem(key) || '[]');
+
+    let html = '';
+    history.forEach((h, i) => { html += `${i+1}. ${h}<br>`; });
+
+    document.getElementById('historyBox').innerHTML = html;
+  }
+
+  function clearHistory() {
+    const user = localStorage.getItem('loggedInUser');
+    localStorage.removeItem(`dharm_history_${user}`);
+    loadHistory();
+  }
+
+  document.getElementById('exportPdfBtn').addEventListener('click', async () => {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF();
+    const user = localStorage.getItem('loggedInUser');
+    const key = `dharm_history_${user}`;
+    const history = JSON.parse(localStorage.getItem(key) || '[]');
+
+    pdf.setFontSize(18);
+    pdf.text(`Dharm Calculator - History`, 10, 10);
+    pdf.setFontSize(12);
+
+    let y = 20;
+    history.forEach((item, idx) => {
+      pdf.text(`${idx+1}. ${item}`, 10, y);
+      y += 8;
+      if (y > 280) { pdf.addPage(); y = 20; }
+    });
+
+    pdf.save(`Dharm_History_${user}.pdf`);
+  });
+
+  function exportDOBReport() {
+    html2canvas(document.getElementById('calcBox')).then(canvas => {
+      const imgData = canvas.toDataURL('image/png');
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF();
+      pdf.addImage(imgData, 'PNG', 10, 10, 190, 0);
+      pdf.save('Dharm_DOB_Report.pdf');
+    });
+  }
+</script>
+
+</body>
+</html>
